@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>All recordings</title><link rel="stylesheet" href="study.css">
+<style>.wrap{max-width:860px}#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:24px}.rec{display:block;background:var(--surface);border-radius:10px;padding:14px 16px;text-decoration:none;color:var(--fg)}.rec:hover{background:var(--surface2)}.rec span{display:block;color:var(--mut);font-size:13px;margin-top:2px}.rec .d{color:var(--hi)}</style></head><body><main class="wrap"><div class="logo">Fluency Studio</div><h1>All recordings</h1><p>Open any recording, listen, and review or add annotations. Nothing has to be completed. Your actions are recorded under a random ID. Please don't record or share the audio.</p><p class="err" id="err" role="status">Loading…</p><div id="list"></div></main>
+<script src="config.js"></script><script src="study.js"></script><script>
+const $=s=>document.querySelector(s);
+if(!FS.get("fs_code"))location.replace("index.html");else{
+ if(!FS.get("fs_sid")){FS.set("fs_sid",FS.uuid());FS.set("fs_step","library");FS.log("session_start",{after:{entry:"library"},src:"system"});}
+ FS.log("library_open",{src:"system"});
+ FS.rpc("get_library",{}).then(L=>{$("#err").textContent=L.length?"":"No recordings are available yet.";
+  $("#list").innerHTML=L.map(r=>{let n=0;try{n=Object.keys(JSON.parse(FS.get("fs_x_"+r.id)||"{}").G.candidate_status).length;}catch(_){}
+   const m=Math.floor(r.duration/60),s=String(Math.floor(r.duration%60)).padStart(2,"0");
+   return `<a class="rec" data-log="open:${r.id}" href="task.html?rec=${r.id}"><b>Recording ${r.id.slice(1)}</b><span>${m}:${s} · ${r.n} suggestions</span>${n?`<span class="d">${n} reviewed</span>`:""}</a>`;}).join("");})
+ .catch(e=>{$("#err").textContent=e.status===403?"That class code did not work. Go back to the start page.":"Could not load the recordings. Check your connection and reload.";});}
+</script></body></html>

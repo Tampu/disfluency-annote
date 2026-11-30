@@ -24,7 +24,7 @@ const cls=e=>e.status==="rejected"?"removed":e.status==="inherited"?"retained":e
 
 /* ---------- data: one excerpt at a time, everything held in memory ---------- */
 let XS={},XI=0,ORDER=[],XID=null,PCM=null,PHASE="listen",heard=new Set(),shownAt=0,blobUrl=null;
-const DEMO=new URLSearchParams(location.search).has("demo");
+const QS=new URLSearchParams(location.search),DEMO=QS.has("demo"),REC=/^R\d\d$/.test(QS.get("rec")||"")?QS.get("rec"):null;
 FS.ctx.playhead=()=>R?A.currentTime:null;if(DEMO)FS.ctx.off=true;
 const skey=()=>"fs_x_"+XID;
 function save(){if(DEMO||!XID)return;FS.set(skey(),JSON.stringify({G,phase:PHASE,heard:[...heard]}));}
@@ -32,34 +32,37 @@ function touch(){save();}
 async function openExcerpt(id){
   stopRegion();A.pause();draft=null;focus=null;SP=null;PEAKS=null;R=null;XID=id;SPK=id;FS.ctx.excerpt_id=id;
   const x=XS[id],res=await fetch(x.audio_url);if(!res.ok)throw new Error("audio "+res.status);
-  const buf=await res.arrayBuffer(),v=new DataView(buf);let p=12;         // find the WAV data chunk
+  const buf=await res.arrayBuffer(),v=new DataView(buf),flac=v.getUint32(0,false)===0x664c6143;let n;
+  if(flac){PCM=(await new OfflineAudioContext(1,1,16000).decodeAudioData(buf.slice(0))).getChannelData(0);n=PCM.length;}
+  else{let p=12;         // find the WAV data chunk
   while(v.getUint32(p,false)!==0x64617461)p+=8+v.getUint32(p+4,true);
-  const n=Math.floor(Math.min(v.getUint32(p+4,true),buf.byteLength-p-8)/2);PCM=new Float32Array(n);
-  for(let i=0;i<n;i++)PCM[i]=v.getInt16(p+8+i*2,true)/32768;
-  if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=URL.createObjectURL(new Blob([buf],{type:"audio/wav"}));
+  n=Math.floor(Math.min(v.getUint32(p+4,true),buf.byteLength-p-8)/2);PCM=new Float32Array(n);
+  for(let i=0;i<n;i++)PCM[i]=v.getInt16(p+8+i*2,true)/32768;}
+  if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=URL.createObjectURL(new Blob([buf],{type:flac?"audio/flac":"audio/wav"}));
   const pps=100,step=160,pk=[];let mx=1e-6;
   for(let i=0;i<n;i+=step){let m=0;for(let k=i;k<Math.min(n,i+step);k++)m=Math.max(m,Math.abs(PCM[k]));pk.push(m);mx=Math.max(mx,m);}
   PEAKS={spk:id,peaks_per_s:pps,peaks:pk.map(m=>m/mx)};
   let st=null;try{st=JSON.parse(FS.get(skey())||"null");}catch(_){}
   G=st&&!DEMO?st.G:{events:[],candidate_status:{}};heard=new Set(st&&!DEMO?st.heard:[]);
   R=x.payload;A.src=blobUrl;A.load();queueMode=false;lastT=0;curTok=-1;fType.clear();fStatus="all";view="panel";
-  $("#spkname").innerHTML=DEMO?"<b>Demo</b>":`Excerpt <b>${XI+1} of ${ORDER.length}</b>`;
+  $("#spkname").innerHTML=DEMO?"<b>Demo</b>":REC?"Recording <b>"+REC.slice(1)+"</b>":`Excerpt <b>${XI+1} of ${ORDER.length}</b>`;
   const hasOut=R.tokens.some(t=>t.outside);$("#showOutWrap").style.display=hasOut?"":"none";
   document.body.classList.remove("norec");closeDraft();
   FS.log("excerpt_start",{after:{index:XI,resumed:!!st},src:"system"});
-  setPhase(st&&!DEMO?st.phase:"listen",true);
+  setPhase(REC?"explore":st&&!DEMO?st.phase:"listen",true);
 }
 const editing=()=>PHASE!=="listen";
 const decided=()=>R.candidates.filter(c=>G.candidate_status[c.id]).length;
 const coverage=()=>heard.size/Math.ceil(R.duration*2);
 const PTXT={listen:["1","Listen","Play the excerpt once from start to end. Don't annotate yet; get a feel for the speaker."],
  review:["2","Review","Go through every AI suggestion: Confirm, Correct type, or Not a stutter. Some are wrong. Use Unsure if you can't decide."],
+ explore:["","Explore","Listen, review suggestions in any order, and add or edit annotations. Nothing has to be completed."],
  update:["3","Update","Fix what the AI got wrong or missed. Set each onset to the start of the disfluency, adjust offsets, and add missed stutters."]};
 function setPhase(p,init){
   const was=PHASE;PHASE=p;FS.ctx.phase=p;stopRegion();pauseQuiet();if(draft)closeDraft();clearFocus();queueMode=false;
   document.body.dataset.phase=p;
   if(!init||was!==p)FS.log("phase_start",{before:init?null:was,after:p});
-  $("#steps").innerHTML=Object.entries(PTXT).map(([k,[n,t]])=>`<span class="st1 ${k===p?"on":""}"><i>${n}</i>${t}</span>`).join("");
+  $("#steps").innerHTML=Object.entries(PTXT).filter(([k])=>REC?k==="explore":k!=="explore").sort((a,b)=>a[1][0]<b[1][0]?-1:1).map(([k,[n,t]])=>`<span class="st1 ${k===p?"on":""}">${n?`<i>${n}</i>`:""}${t}</span>`).join("");
   $("#stepTxt").textContent=PTXT[p][2];
   if(!init||p==="listen")A.currentTime=0;
   if(p==="review"){view="recon";lastT=-1;}else view="panel";
@@ -67,7 +70,8 @@ function setPhase(p,init){
 }
 function gate(){
   if(!R)return;const b=$("#btnNext"),n=R.candidates.length,d=decided();
-  if(PHASE==="listen"){const c=coverage();b.textContent=c>=.9?"Start reviewing":`Listen first · ${Math.min(99,Math.round(c*100))}%`;b.disabled=c<.9;}
+  if(REC){b.textContent="All recordings";b.disabled=false;}
+  else if(PHASE==="listen"){const c=coverage();b.textContent=c>=.9?"Start reviewing":`Listen first · ${Math.min(99,Math.round(c*100))}%`;b.disabled=c<.9;}
   else if(PHASE==="review"){b.textContent=d<n?`${n-d} suggestions left`:"Next: update";b.disabled=d<n;}
   else{b.textContent=DEMO?"End of demo":XI+1<ORDER.length?"Finish excerpt":"Finish";b.disabled=DEMO;}
   $("#btnBackPhase").style.display=PHASE==="update"?"":"none";$("#btnSkipL").style.display=PHASE==="listen"?"":"none";
@@ -87,11 +91,16 @@ async function toSurvey(){
   if(FS.cfg.SURVEY_URL){const sid=FS.get("fs_sid"),u=new URL(FS.cfg.SURVEY_URL);u.searchParams.set("sid",sid);FS.log("session_end",{src:"system"});await FS.flush();FS.endSession();location.replace(u);}
   else{FS.set("fs_step","survey");location.replace("survey.html");}
 }
+async function leaveRec(){
+  A.pause();FS.log("recording_snapshot",{after:{events:G.events.filter(live).slice(0,250).map(e=>({type:e.type,onset:e.onset,offset:e.offset,candidate:e.candidate})),n_events:G.events.filter(live).length,n_decided:decided(),coverage:+coverage().toFixed(3)}});
+  await FS.flush();location.href="library.html";
+}
 async function start(){
   $("#gateMsg").classList.remove("hide");$("#gateBtn").classList.add("hide");$("#gateText").textContent="Loading audio…";
   try{
-    if(!XS.A&&!XS.D)(await FS.rpc("get_study",{})).forEach(x=>XS[x.id]=x);
-    ORDER=DEMO?["D"]:(FS.get("fs_order")||"AB").split("");XI=DEMO?0:+(FS.get("fs_xi")||0);
+    if(REC){const x=await FS.rpc("get_recording",{p_id:REC});if(!x)throw new Error("not found");XS[REC]=x;}
+    else if(!XS.A&&!XS.D)(await FS.rpc("get_study",{})).forEach(x=>XS[x.id]=x);
+    ORDER=REC?[REC]:DEMO?["D"]:(FS.get("fs_order")||"AB").split("");XI=DEMO||REC?0:+(FS.get("fs_xi")||0);
     if(XI>=ORDER.length)return toSurvey();
     await openExcerpt(ORDER[XI]);$("#gateMsg").classList.add("hide");
     if(!DEMO&&!FS.get("fs_x_tut"))tutorial();
@@ -110,7 +119,7 @@ function drawTut(){$("#tutN").textContent=`${ti+1} of ${TUT.length}`;$("#tutT").
 function endTut(how){FS.log(how,{after:{step:ti+1}});$("#tut").classList.add("hide");if(!DEMO)FS.set("fs_x_tut","1");}
 $("#tutNext").onclick=()=>{if(++ti<TUT.length)drawTut();else{ti=TUT.length-1;endTut("tutorial_completed");}};
 $("#tutSkip").onclick=()=>endTut("tutorial_skipped");
-$("#btnNext").onclick=()=>{if(PHASE==="listen")setPhase("review");else if(PHASE==="review")setPhase("update");else finishExcerpt();};
+$("#btnNext").onclick=()=>{if(REC)return leaveRec();if(PHASE==="listen")setPhase("review");else if(PHASE==="review")setPhase("update");else finishExcerpt();};
 $("#btnBackPhase").onclick=()=>setPhase("review");
 $("#btnSkipL").onclick=()=>{FS.log("listen_skipped",{after:{coverage:+coverage().toFixed(3)}});setPhase("review");};
 let toastT=null;function flash(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),2200);}

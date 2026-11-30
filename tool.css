@@ -126,7 +126,7 @@ body.dirty #save{background:var(--hi);opacity:1}
 #tx span.w[data-lab]:hover::after,#tx span.w.hl.first[data-lab]::after{content:attr(data-lab);position:absolute;left:0;bottom:calc(100% - 2px);font:600 10.5px/1 Inter,system-ui;padding:4px 7px;border-radius:5px;background:var(--tc);color:#111;white-space:nowrap;pointer-events:none;z-index:3}
 #tx span.w.ai[data-lab]:hover::after,#tx span.w.ai.hl.first[data-lab]::after{background:var(--surface);color:var(--fg);border:1px dashed var(--tc)}
 #tx span.seg{display:block;margin:16px 0 0;font:500 10.5px/1.6 "JetBrains Mono",monospace;color:var(--mut);opacity:.6}
-#tx span.seg.out{color:var(--mut);opacity:1;font-family:Inter;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+#tx span.seg.out{color:var(--mut);opacity:1;font-family:Inter,system-ui,sans-serif;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
 #tx span.w.out{font-style:italic;color:var(--mut)}
 body.hideout .out{display:none}
 
