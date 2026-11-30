@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Volunteer</title><link rel="stylesheet" href="study.css"></head><body><main class="wrap"><div class="logo">Fluency Studio</div>
+<form id="f"><h1>Volunteer for a follow-up study</h1><p>This list is kept apart from the study data. We will use your email only to invite you to the follow-up.</p>
+<p><label for="email"><b>Email</b></label><input type="email" id="email" required maxlength="200" autocomplete="email"></p>
+<p><label for="role"><b>Role</b> (optional)</label><select id="role"><option value="">Prefer not to say</option><option>SLP student</option><option>Practicing SLP</option><option>Researcher</option><option>Other</option></select></p>
+<label class="check"><input type="checkbox" id="ok" required> <span>You may contact me at this address about a follow-up study.</span></label><button class="btn">Sign up</button><p class="err" id="err" role="alert"></p></form>
+<div id="done" hidden><h1>You're on the list. Thank you.</h1><p>You can close this page.</p></div></main>
+<script src="config.js"></script><script>
+/* This page does not load study.js: no session id, no interaction log, no timestamp is ever sent with an email. */
+const $=s=>document.querySelector(s);
+$("#f").onsubmit=async e=>{e.preventDefault();let code="";try{code=localStorage.getItem("fs_code")||"";}catch(_){}
+ const C=FS_CONFIG,h={"Content-Type":"application/json"};if(C.API_KEY)h.apikey=C.API_KEY;
+ try{const r=await fetch(C.API_BASE+"/rest/v1/rpc/add_signup",{method:"POST",headers:h,body:JSON.stringify({p_code:code,p_email:$("#email").value.trim(),p_role:$("#role").value,p_consent:$("#ok").checked})});if(!r.ok)throw 0;$("#f").hidden=true;$("#done").hidden=false;}
+ catch(_){$("#err").textContent="Could not save your sign-up. Please try again from the same browser you used for the study.";}};
+</script></body></html>

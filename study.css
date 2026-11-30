@@ -1,0 +1,12 @@
+:root{color-scheme:dark;--bg:#0c0e13;--surface:#14171f;--surface2:#1b1f29;--hover:#212633;--fg:#e7e9ef;--fg2:#b8bdcb;--mut:#8b92a5;--line:#22262f;--line2:#343a48;--hi:#7c8cff;--hi-strong:#6b7cf5;--hi-soft:rgba(124,140,255,.14);--hi-text:#0c0e13;--bad:#ff8787}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 Inter,system-ui,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:48px 20px 80px}.logo{font-weight:650;margin-bottom:28px;color:var(--fg2)}
+h1{font-size:28px;line-height:1.25;letter-spacing:-.02em;margin:0 0 10px}h2{font-size:18px;margin:30px 0 8px}p,li{color:var(--fg2)}li{margin:8px 0}b{color:var(--fg)}mark{background:#5c4a12;color:#ffe9a8;padding:0 4px;border-radius:3px}
+.btn{display:inline-block;font:600 15px Inter,system-ui,sans-serif;padding:11px 20px;border-radius:9px;border:0;background:var(--hi);color:var(--hi-text);cursor:pointer;text-decoration:none}.btn:hover{background:var(--hi-strong)}.btn:disabled{opacity:.4;cursor:default}
+.btn.sec{background:var(--surface2);color:var(--fg)}
+input[type=text],input[type=email],textarea,select{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:10px 12px;width:100%}textarea{min-height:84px;resize:vertical}
+:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+.check{display:flex;gap:10px;align-items:flex-start;margin:14px 0;cursor:pointer}.check input{margin-top:5px;accent-color:var(--hi)}
+fieldset{border:0;padding:0;margin:26px 0}legend{font-weight:600;padding:0;margin-bottom:8px}.opts label{display:flex;gap:10px;padding:8px 12px;border-radius:8px;background:var(--surface);margin:5px 0;cursor:pointer}.opts label:hover{background:var(--surface2)}input{accent-color:var(--hi)}
+.lk{padding:14px 0;border-top:1px solid var(--line)}.lk .r{display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap}.r label{flex:1;min-width:34px;text-align:center;background:var(--surface);border-radius:8px;padding:6px 2px;cursor:pointer;font-size:13px}.r label:hover{background:var(--surface2)}.r input{display:block;margin:0 auto 2px}.r label:has(:checked){background:var(--hi-soft);color:var(--hi)}
+.ends{display:flex;justify-content:space-between;color:var(--mut);font-size:12.5px}.err{color:var(--bad);min-height:24px}.draft{background:#5c4a12;color:#ffe9a8;text-align:center;padding:6px;font-size:13px}.mono{font-family:ui-monospace,monospace;font-size:13px;color:var(--mut);overflow-wrap:anywhere}

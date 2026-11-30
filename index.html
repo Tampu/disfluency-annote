@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Fluency Studio</title><link rel="stylesheet" href="study.css"></head><body>
+<main class="wrap"><div class="logo">Fluency Studio</div><h1>Try an AI-assisted tool for annotating stuttering</h1><p>You listen, review the AI's suggestions, and fix what it got wrong. Then tell us what would make it useful in your practice.</p>
+<div id="resume" hidden><p>You have an unfinished session in this browser.</p><button class="btn" id="resumeBtn">Resume</button> <button class="btn sec" id="freshBtn">Start a new session</button></div>
+<div id="start"><p>About 25 minutes on a laptop with headphones: a one-minute tutorial, two short recordings, and a quick survey. Some AI suggestions are wrong, so trust your own ears.</p>
+<p>This is a voluntary trial; stop any time. Your actions in the tool and survey answers are recorded under a random ID, without your name. Please don't type names, and don't record or share the audio.</p><label for="code"><b>Class code</b></label><input type="text" id="code" autocomplete="off" maxlength="40" style="max-width:260px;display:block;margin:6px 0 14px">
+<button class="btn" id="go" data-nolog disabled>Start</button><p class="err" id="err" role="alert"></p></div>
+<form id="bg" hidden><h2>A little about you</h2><p>All questions are optional.</p><div id="bgq"></div><button class="btn" type="submit" id="bgNext">Continue to the tutorial</button><p class="err" id="bgerr" role="alert"></p></form>
+</main><script src="config.js"></script><script src="study.js"></script><script src="form.js"></script><script>
+const $=s=>document.querySelector(s);
+const upd=()=>$("#go").disabled=!$("#code").value.trim();
+$("#code").oninput=upd;$("#code").onkeydown=e=>{if(e.key==="Enter"&&!$("#go").disabled)$("#go").click();};
+/* a link ending in #code=YOURCODE fills the code in; the part after # is never sent to the web host */
+const m=location.hash.match(/^#code=(.+)$/);if(m){$("#code").value=decodeURIComponent(m[1]);history.replaceState(null,"",location.pathname);}upd();
+if(FS.get("fs_sid")){$("#start").hidden=true;$("#resume").hidden=false;}
+$("#resumeBtn").onclick=()=>{const s=FS.get("fs_step");FS.log("session_resume");if(s&&s!=="background")location.href=s+".html";else{$("#resume").hidden=true;showBg();}};
+$("#freshBtn").onclick=async()=>{await FS.flush();FS.endSession();location.reload();};
+$("#go").onclick=async()=>{$("#err").textContent="";$("#go").disabled=true;FS.set("fs_code",$("#code").value.trim());
+  try{await FS.rpc("get_study",{});}catch(e){$("#err").textContent=e.status?"That class code did not work. Please check it and try again.":"Could not reach the study server. Check your connection and try again.";upd();return;}
+  FS.endSession();FS.set("fs_sid",FS.uuid());FS.set("fs_order",Math.random()<.5?"AB":"BA");FS.set("fs_xi","0");FS.set("fs_step","background");
+  FS.log("session_start",{after:{order:FS.get("fs_order"),width:Math.round(innerWidth/100)*100,height:Math.round(innerHeight/100)*100}});showBg();};
+async function showBg(){$("#start").hidden=true;$("#bg").hidden=false;const s=await(await fetch("survey.json")).json();FSForm.render($("#bgq"),s.background,"fs_bg");scrollTo(0,0);}
+$("#bg").onsubmit=async e=>{e.preventDefault();try{await FS.rpc("submit_response",{p_sid:FS.get("fs_sid"),p_kind:"background",p_payload:FSForm.read($("#bgq"))});}
+  catch(_){$("#bgerr").textContent="Could not save. Check your connection and press Continue again.";return;}
+  FS.log("background_done");FS.set("fs_step","task");location.href="task.html";};
+</script></body></html>

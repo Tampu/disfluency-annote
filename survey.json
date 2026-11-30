@@ -1,0 +1,32 @@
+{"background":[
+ {"id":"program","type":"choice","q":"Which best describes you?","options":["Undergraduate","Master's SLP student","Doctoral student","Practicing SLP / CF","Other"]},
+ {"id":"year","type":"choice","q":"Year in your program","options":["1st","2nd","3rd","4th or later","Not applicable"]},
+ {"id":"hours","type":"choice","q":"Hours of experience counting disfluencies or scoring the SSI-4","options":["0","Less than 10","10–50","More than 50"]},
+ {"id":"software","type":"multi","q":"Annotation software you have used","options":["None","Praat","ELAN","CLAN","Other"]}],
+"survey":[
+ {"id":"sus","type":"likert","q":"Thinking about the tool as a whole","items":[
+  "I think that I would like to use this system frequently.",
+  "I found the system unnecessarily complex.",
+  "I thought the system was easy to use.",
+  "I think that I would need the support of a technical person to be able to use this system.",
+  "I found the various functions in this system were well integrated.",
+  "I thought there was too much inconsistency in this system.",
+  "I would imagine that most people would learn to use this system very quickly.",
+  "I found the system very cumbersome to use.",
+  "I felt very confident using the system.",
+  "I needed to learn a lot of things before I could get going with this system."]},
+ {"id":"tool","type":"likert","q":"About the AI suggestions and the annotation tools","items":[
+  "The AI suggestions helped me find stutters faster than listening alone would.",
+  "I could tell when an AI suggestion was wrong.",
+  "I felt pressure to accept the AI's suggestions.",
+  "The disfluency categories matched how I was taught to classify stuttering.",
+  "The spectrogram and waveform helped me place boundaries.",
+  "Adjusting onset/offset boundaries was easy.",
+  "The keyboard shortcuts made the review faster.",
+  "I would trust this tool to produce a first-pass annotation for clinical scoring (e.g., SSI-4)."]},
+ {"id":"uses","type":"multi","q":"Where could you see yourself using a tool like this?","options":["Assessment / severity scoring","Tracking progress across sessions","Preparing reports","Learning to identify stuttering","Research","I would not use it"]},
+ {"id":"useful","type":"scale","q":"Overall, how useful would this tool be for an SLP annotating stuttering?","min":0,"max":10,"lo":"Not at all useful","hi":"Extremely useful"},
+ {"id":"confusing","type":"text","q":"What was most confusing?"},
+ {"id":"labels","type":"text","q":"Which disfluency types or labels are missing, or don't fit clinical practice?"},
+ {"id":"clients","type":"text","q":"What would you need before using this with real clients?"},
+ {"id":"change","type":"text","q":"What is one thing you would change?"}]}

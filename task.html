@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Fluency Studio</title>
+<link rel="stylesheet" href="tool.css"></head><body class="norec">
+<header>
+  <div class="hdl">
+    <div class="brand"><div class="logo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/></svg></div>Fluency Studio</div>
+    <div class="hsep"></div>
+    <span id="spkname">No recording</span>
+  </div>
+  <div class="transport">
+    <button id="back5" title="Back 5 s (Shift + ←)">↺ 5s</button>
+    <button id="play" title="Play / pause (space)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>Play</button>
+    <button id="slower" title="Playback speed">1×</button>
+    <select id="zoom" title="Zoom" aria-label="Zoom"><option value="1.5">3 s</option><option value="3" selected>6 s</option><option value="6">12 s</option></select>
+    <span id="clock">0:00 / 0:00</span>
+  </div>
+  <div class="hdr">
+    <div id="prog" title="Review the next AI suggestion (N)"><div class="ptxt"><b id="pDone">0</b> reviewed · <span id="pLeft">0</span> remaining</div><div class="pbar"><i id="pBar" style="width:0"></i></div></div>
+    <button id="btnNext" class="primary">Start</button>
+    <div class="hsep"></div>
+    <button id="btnHelp" class="iconbtn" title="Keyboard shortcuts (?)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></button>
+    <button id="btnTheme" class="iconbtn" title="Light / dark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+  </div>
+</header>
+
+<div id="taskbar"><div id="steps"></div><div id="stepTxt"></div><button id="btnBackPhase" class="ghost">‹ Back to review</button><button id="btnSkipL" class="ghost">Skip listening</button></div>
+<div id="main">
+  <div id="col">
+    <section id="timeline">
+      <canvas id="ov" height="30"></canvas>
+      <canvas id="spec" height="160"></canvas>
+      <canvas id="loc" height="100"></canvas>
+      <canvas id="ruler" height="22"></canvas>
+      <div id="legend"><span><i class="ai"></i>AI suggestion</span><span><i class="hu"></i>Verified annotation</span></div>
+      <div id="focusbar" class="hide"></div>
+    </section>
+    <div id="work">
+      <div id="txcard" class="card">
+        <div class="cardhead"><span class="eyebrow">Transcript</span>
+          <label class="toggle" id="showOutWrap" title="Speech outside the client segments, mostly the interviewer"><input type=checkbox id="showOut" checked> Show other speakers</label></div>
+        <div id="tx"></div>
+      </div>
+      <aside id="right" class="card">
+        <div id="draft" class="hide"></div>
+        <div id="hint"><div class="ico">◌</div>
+          <div><span class="forListen">Listen to the whole excerpt first. Suggestions appear in the next step.</span><span class="forEdit">Select a suggestion or annotation to review it here.</span></div>
+          <div><span class="forEdit"><kbd>N</kbd> next suggestion<br><kbd>A</kbd> add annotation<br></span><kbd>?</kbd> shortcuts</div></div>
+      </aside>
+    </div>
+    <div id="bot" class="card"><div id="panel"></div></div>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+<div id="help" class="modal hide"><div class="box" role="dialog" aria-label="Keyboard shortcuts"><h2>Keyboard shortcuts</h2><table>
+<tr><td><kbd>space</kbd></td><td>Play / pause</td></tr><tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Skip 1 s (with <kbd>shift</kbd>, 5 s)</td></tr>
+<tr><td><kbd>N</kbd></td><td>Next AI suggestion</td></tr><tr><td><kbd>enter</kbd></td><td>Confirm / save</td></tr><tr><td><kbd>C</kbd></td><td>Correct type</td></tr><tr><td><kbd>F</kbd></td><td>Not a stutter</td></tr>
+<tr><td><kbd>S</kbd> <kbd>W</kbd> <kbd>P</kbd> <kbd>B</kbd> <kbd>O</kbd> <kbd>U</kbd></td><td>Sound/syllable rep · Whole-word rep · Prolongation · Block · Other · Unsure</td></tr>
+<tr><td><kbd>A</kbd></td><td>Add an annotation at the playhead</td></tr><tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Set onset / offset at the playhead. Onset = start of the disfluency.</td></tr><tr><td><kbd>V</kbd> / <kbd>L</kbd></td><td>Play / loop the region</td></tr><tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Confidence high · medium · low</td></tr><tr><td><kbd>esc</kbd></td><td>Close without saving</td></tr></table>
+<p class="mut"><b>Sound/syllable repetition</b> b-b-ball. <b>Whole-word repetition</b> I-I-I went, as a stutter. <b>Prolongation</b> an abnormally held sound. <b>Block</b> speech stops or cannot start. <b>Other</b> fillers, revisions, ordinary hesitation.</p>
+<div style="text-align:right"><button id="helpClose">Close</button></div></div></div>
+<div id="tut" class="modal hide"><div class="box" role="dialog" aria-label="Tutorial"><div class="eyebrow" id="tutN"></div><h2 id="tutT" style="margin:8px 0"></h2><div id="tutB"></div><div class="row" style="margin-top:18px"><button id="tutSkip" class="ghost">Skip tutorial</button><span style="flex:1"></span><button id="tutNext" class="primary">Next</button></div></div></div>
+<div id="gateMsg" class="modal"><div class="box"><div id="gateText">Loading…</div><button id="gateBtn" class="primary hide">Try again</button></div></div>
+<div id="small" class="modal" style="z-index:99"><div class="box"><h2>Please use a laptop</h2><p class="mut">This task needs a window at least 900 px wide, a keyboard, and headphones.</p></div></div>
+<script src="config.js"></script><script src="study.js"></script><script src="tool.js"></script></body></html>

@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Feedback</title><link rel="stylesheet" href="study.css"></head><body><main class="wrap"><div class="logo">Fluency Studio</div>
+<form id="f"><h1>Your feedback</h1><p>About 5 minutes. Skip anything you like, and please leave out names and identifying details.</p><div id="qs"></div><button class="btn" id="submitSurvey">Submit feedback</button><p class="err" id="err" role="alert"></p></form>
+</main><script src="config.js"></script><script src="study.js"></script><script src="form.js"></script><script>
+const $=s=>document.querySelector(s);
+if(FS.need()){FS.log("survey_start",{src:"system"});fetch("survey.json").then(r=>r.json()).then(s=>FSForm.render($("#qs"),s.survey,"fs_survey"));
+$("#f").onsubmit=async e=>{e.preventDefault();$("#submitSurvey").disabled=true;
+ try{await FS.rpc("submit_response",{p_sid:FS.get("fs_sid"),p_kind:"survey",p_payload:FSForm.read($("#qs"))});}
+ catch(_){$("#err").textContent="Could not save. Your answers are still here: check your connection and submit again.";$("#submitSurvey").disabled=false;return;}
+ FS.log("survey_done");FS.log("session_end");if(!await FS.flush()){$("#err").textContent="Feedback saved, but some activity is still being sent. Keep this page open and press Submit again.";$("#submitSurvey").disabled=false;return;}
+ FS.endSession();location.replace("done.html");};}
+</script></body></html>
