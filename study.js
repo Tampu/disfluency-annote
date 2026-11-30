@@ -2,7 +2,7 @@
 (function(){
 const C=window.FS_CONFIG,mem={};
 const get=k=>{try{const v=localStorage.getItem(k);return v===null?(mem[k]??null):v;}catch(_){return mem[k]??null;}};
-const set=(k,v)=>{mem[k]=v;try{localStorage.setItem(k,v);}catch(_){}};
+const set=(k,v)=>{mem[k]=v;try{localStorage.setItem(k,v);}catch(_){try{localStorage.removeItem(k);}catch(__){}}};
 const del=k=>{delete mem[k];try{localStorage.removeItem(k);}catch(_){}};
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
 const page=location.pathname.split("/").pop().replace(".html","")||"index";
@@ -49,7 +49,18 @@ addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button,
   const id=b.dataset.log||b.id||Object.entries(b.dataset).map(([k,v])=>k+":"+v).join(",");if(id)log("ui_click",{target:id.slice(0,40)});},true);
 addEventListener("error",e=>log("js_error",{after:{m:String(e.message).slice(0,200),l:e.lineno},src:"system"}));
 const need=()=>{if(!get("fs_sid")||!get("fs_code")){location.replace("index.html");return false;}return true;};
-function endSession(){["fs_sid","fs_seq","fs_step","fs_order","fs_xi","fs_bg","fs_survey"].forEach(del);
-  try{Object.keys(localStorage).filter(k=>k.startsWith("fs_x_")).forEach(del);}catch(_){}}
-window.FS={cfg:C,ctx,get,set,del,uuid,rpc,log,flush,need,endSession,pending:()=>readQ().length,src:()=>src};
+const KEEP=["fs_code","fs_q"];
+function endSession(){try{Object.keys(localStorage).filter(k=>k.startsWith("fs_")&&!KEEP.includes(k)&&k!=="fs-theme").forEach(del);}catch(_){}
+  Object.keys(mem).filter(k=>k.startsWith("fs_")&&!KEEP.includes(k)).forEach(k=>delete mem[k]);}
+/* 12 characters, no look-alikes: long enough that it cannot be guessed */
+const newReturn=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>"23456789ABCDEFGHJKMNPQRSTVWXYZ"[b%30]).join("");
+const showReturn=()=>(get("fs_ret")||"").replace(/(.{4})(?=.)/g,"$1-");
+const meta=()=>({order:get("fs_order"),xi:get("fs_xi"),step:get("fs_step"),tut:get("fs_x_tut"),lastrec:get("fs_lastrec")});
+const setStep=s=>{set("fs_step",s);return saveMeta();};
+async function saveMeta(){try{await rpc("save_state",{p_sid:get("fs_sid"),p_item:"_meta",p_state:meta()});return true;}catch(_){return false;}}
+function adopt(sid,who,m){endSession();set("fs_sid",sid);set("fs_who",who);set("fs_seq",String(Math.floor((Date.now()-1.79e12)/100)));   // seq keeps rising across devices
+  m=m||{};set("fs_order",m.order||"AB");set("fs_xi",m.xi||"0");set("fs_step",m.step||"explore");if(m.tut)set("fs_x_tut",m.tut);if(m.lastrec)set("fs_lastrec",m.lastrec);}
+const stepUrl=()=>({task:"task.html",survey:"survey.html",done:"done.html",choose:"explore.html",explore:"task.html?explore=1"})[get("fs_step")]||"task.html";
+if(get("fs_sid")&&!get("fs_who"))endSession();   // left over from an older version of this site
+window.FS={cfg:C,ctx,get,set,del,uuid,rpc,log,flush,need,endSession,newReturn,showReturn,setStep,saveMeta,adopt,stepUrl,pending:()=>readQ().length,src:()=>src};
 })();

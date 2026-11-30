@@ -6,6 +6,6 @@ if(FS.need()){FS.log("survey_start",{src:"system"});fetch("survey.json").then(r=
 $("#f").onsubmit=async e=>{e.preventDefault();$("#submitSurvey").disabled=true;
  try{await FS.rpc("submit_response",{p_sid:FS.get("fs_sid"),p_kind:"survey",p_payload:FSForm.read($("#qs"))});}
  catch(_){$("#err").textContent="Could not save. Your answers are still here: check your connection and submit again.";$("#submitSurvey").disabled=false;return;}
- FS.log("survey_done");FS.log("session_end");if(!await FS.flush()){$("#err").textContent="Feedback saved, but some activity is still being sent. Keep this page open and press Submit again.";$("#submitSurvey").disabled=false;return;}
- FS.endSession();location.replace("done.html");};}
+ FS.log("survey_done");if(!await FS.flush()){$("#err").textContent="Feedback saved, but some activity is still being sent. Keep this page open and press Submit again.";$("#submitSurvey").disabled=false;return;}
+ await FS.setStep("done");location.replace("done.html");};}
 </script></body></html>

@@ -24,10 +24,21 @@ const cls=e=>e.status==="rejected"?"removed":e.status==="inherited"?"retained":e
 
 /* ---------- data: one excerpt at a time, everything held in memory ---------- */
 let XS={},XI=0,ORDER=[],XID=null,PCM=null,PHASE="listen",heard=new Set(),shownAt=0,blobUrl=null;
-const QS=new URLSearchParams(location.search),DEMO=QS.has("demo"),REC=/^R\d\d$/.test(QS.get("rec")||"")?QS.get("rec"):null;
+const QS=new URLSearchParams(location.search),DEMO=QS.has("demo"),REC=QS.has("explore");
 FS.ctx.playhead=()=>R?A.currentTime:null;if(DEMO)FS.ctx.off=true;
 const skey=()=>"fs_x_"+XID;
-function save(){if(DEMO||!XID)return;FS.set(skey(),JSON.stringify({G,phase:PHASE,heard:[...heard]}));}
+let unsynced=false,pushing=null;
+const stateNow=()=>({G,phase:PHASE,heard:[...heard],sum:{n:decided(),ev:G.events.filter(live).length,done:!!G.done,cov:+coverage().toFixed(2)}});
+function save(){if(DEMO||!XID||!R)return;FS.set(skey(),JSON.stringify(stateNow()));unsynced=true;}
+/* server copy, so the work can be picked up later in any browser */
+async function push(){
+  if(DEMO||!XID||!R||!unsynced)return true;
+  if(pushing){await pushing;return push();}
+  const st=stateNow(),id=XID;unsynced=false;
+  pushing=FS.rpc("save_state",{p_sid:FS.get("fs_sid"),p_item:id,p_state:st}).then(()=>true,()=>{if(XID===id)unsynced=true;return false;});
+  const ok=await pushing;pushing=null;return ok;
+}
+setInterval(push,8000);document.addEventListener("visibilitychange",()=>{if(document.hidden)push();});
 function touch(){save();}
 async function openExcerpt(id){
   stopRegion();A.pause();draft=null;focus=null;SP=null;PEAKS=null;R=null;XID=id;SPK=id;FS.ctx.excerpt_id=id;
@@ -43,9 +54,10 @@ async function openExcerpt(id){
   for(let i=0;i<n;i+=step){let m=0;for(let k=i;k<Math.min(n,i+step);k++)m=Math.max(m,Math.abs(PCM[k]));pk.push(m);mx=Math.max(mx,m);}
   PEAKS={spk:id,peaks_per_s:pps,peaks:pk.map(m=>m/mx)};
   let st=null;try{st=JSON.parse(FS.get(skey())||"null");}catch(_){}
+  if(!st&&!DEMO)st=await FS.rpc("load_state",{p_sid:FS.get("fs_sid"),p_item:id});
   G=st&&!DEMO?st.G:{events:[],candidate_status:{}};heard=new Set(st&&!DEMO?st.heard:[]);
   R=x.payload;A.src=blobUrl;A.load();queueMode=false;lastT=0;curTok=-1;fType.clear();fStatus="all";view="panel";
-  $("#spkname").innerHTML=DEMO?"<b>Demo</b>":REC?"Recording <b>"+REC.slice(1)+"</b>":`Excerpt <b>${XI+1} of ${ORDER.length}</b>`;
+  $("#spkname").innerHTML=DEMO?"<b>Demo</b>":REC?"Recording <b>"+id.slice(1)+"</b>":`Excerpt <b>${XI+1} of ${ORDER.length}</b>`;
   const hasOut=R.tokens.some(t=>t.outside);$("#showOutWrap").style.display=hasOut?"":"none";
   document.body.classList.remove("norec");closeDraft();
   FS.log("excerpt_start",{after:{index:XI,resumed:!!st},src:"system"});
@@ -56,7 +68,7 @@ const decided=()=>R.candidates.filter(c=>G.candidate_status[c.id]).length;
 const coverage=()=>heard.size/Math.ceil(R.duration*2);
 const PTXT={listen:["1","Listen","Play the excerpt once from start to end. Don't annotate yet; get a feel for the speaker."],
  review:["2","Review","Go through every AI suggestion: Confirm, Correct type, or Not a stutter. Some are wrong. Use Unsure if you can't decide."],
- explore:["","Explore","Listen, review suggestions in any order, and add or edit annotations. Nothing has to be completed."],
+ explore:["","Explore","Choose any recording on the left. Listen, review suggestions, add or edit annotations. Stop whenever you like; your work is saved."],
  update:["3","Update","Fix what the AI got wrong or missed. Set each onset to the start of the disfluency, adjust offsets, and add missed stutters."]};
 function setPhase(p,init){
   const was=PHASE;PHASE=p;FS.ctx.phase=p;stopRegion();pauseQuiet();if(draft)closeDraft();clearFocus();queueMode=false;
@@ -70,7 +82,7 @@ function setPhase(p,init){
 }
 function gate(){
   if(!R)return;const b=$("#btnNext"),n=R.candidates.length,d=decided();
-  if(REC){b.textContent="All recordings";b.disabled=false;}
+  if(REC){b.textContent=G.done?"✓ Done":"Mark done";b.disabled=false;b.classList.toggle("primary",!G.done);}
   else if(PHASE==="listen"){const c=coverage();b.textContent=c>=.9?"Start reviewing":`Listen first · ${Math.min(99,Math.round(c*100))}%`;b.disabled=c<.9;}
   else if(PHASE==="review"){b.textContent=d<n?`${n-d} suggestions left`:"Next: update";b.disabled=d<n;}
   else{b.textContent=DEMO?"End of demo":XI+1<ORDER.length?"Finish excerpt":"Finish";b.disabled=DEMO;}
@@ -82,25 +94,74 @@ async function finishExcerpt(){
   if(!confirm("Did you add any stutters the AI missed?\n\nPress OK to finish this excerpt. You can't come back to it."))return;
   A.pause();FS.log("excerpt_finish",{after:{events:G.events,candidate_status:G.candidate_status,coverage:+coverage().toFixed(3)}});
   const last=XI+1>=ORDER.length;
-  if(!last){XI++;FS.set("fs_xi",String(XI));FS.flush();return start();}
+  save();await push();
+  if(!last){XI++;FS.set("fs_xi",String(XI));FS.saveMeta();FS.flush();return start();}
   FS.log("task_done");XI++;FS.set("fs_xi",String(XI));return toSurvey();
 }
 async function toSurvey(){
   $("#gateMsg").classList.remove("hide");$("#gateText").textContent="Saving your work…";$("#gateBtn").classList.add("hide");
   if(!await FS.flush()){$("#gateText").textContent="Some activity could not be sent yet. Check your connection and try again. Nothing is lost while this page stays open.";$("#gateBtn").textContent="Try again";$("#gateBtn").classList.remove("hide");$("#gateBtn").onclick=toSurvey;return;}
-  if(FS.cfg.SURVEY_URL){const sid=FS.get("fs_sid"),u=new URL(FS.cfg.SURVEY_URL);u.searchParams.set("sid",sid);FS.log("session_end",{src:"system"});await FS.flush();FS.endSession();location.replace(u);}
-  else{FS.set("fs_step","survey");location.replace("survey.html");}
+  if(FS.cfg.SURVEY_URL){const sid=FS.get("fs_sid"),u=new URL(FS.cfg.SURVEY_URL);u.searchParams.set("sid",sid);await FS.setStep("done");location.replace(u);}
+  else{await FS.setStep("survey");location.replace("survey.html");}
 }
-async function leaveRec(){
-  A.pause();FS.log("recording_snapshot",{after:{events:G.events.filter(live).slice(0,250).map(e=>({type:e.type,onset:e.onset,offset:e.offset,candidate:e.candidate})),n_events:G.events.filter(live).length,n_decided:decided(),coverage:+coverage().toFixed(3)}});
-  await FS.flush();location.href="library.html";
+/* ---------- explore: 36 recordings, any order ---------- */
+let LIB=[],PROG={},recBusy=false;
+async function startExplore(){
+  document.body.classList.add("explore");document.body.dataset.phase="explore";FS.ctx.phase="explore";
+  $("#steps").innerHTML='<span class="st1 on" style="padding-left:12px">Explore</span>';$("#stepTxt").textContent=PTXT.explore[2];
+  LIB=await FS.rpc("get_library",{});PROG=await FS.rpc("get_progress",{p_sid:FS.get("fs_sid")});
+  $("#gateMsg").classList.add("hide");$("#spkname").innerHTML="All recordings";$("#btnBackPhase").style.display=$("#btnSkipL").style.display="none";
+  $("#tx").innerHTML=`<div class="empty"><div class="big">${LIB.length?"Choose a recording":"No recordings are available yet"}</div><div>${LIB.length?"Pick any recording on the left. You can switch at any time.":""}</div></div>`;
+  listRecs();FS.log("explore_open",{src:"system"});
+  const l=FS.get("fs_lastrec");if(l&&LIB.some(r=>r.id===l))await openRec(l);else if(!FS.get("fs_x_tut"))tutorial();
 }
+function listRecs(){
+  if(!REC)return;
+  if(R&&XID)PROG[XID]=stateNow().sum;
+  const D=LIB.filter(r=>(PROG[r.id]||{}).done).length,S=LIB.filter(r=>{const p=PROG[r.id];return p&&!p.done&&(p.n||p.ev);}).length;
+  $("#spkSum").textContent=`${D} done · ${S} in progress · ${LIB.length} total`;
+  $("#spkList").innerHTML=LIB.map(r=>{const p=PROG[r.id]||{},m=Math.floor(r.duration/60)+":"+String(Math.floor(r.duration%60)).padStart(2,"0");
+    return `<button class="s ${r.id===XID?"sel":""}" data-log="open:${r.id}" data-rid="${r.id}"><span class=top><b>Recording ${r.id.slice(1)}</b>${p.done?"<span class=chk>✓</span>":""}<span class=meta>${m}</span></span><span class=bar style="display:block"><i style="width:${p.done?100:Math.round(100*(p.n||0)/Math.max(1,r.n))}%"></i></span></button>`;}).join("");
+  $("#spkList").querySelectorAll("[data-rid]").forEach(b=>b.onclick=()=>openRec(b.dataset.rid));
+}
+function snapshot(){if(!R||DEMO)return;FS.log("recording_snapshot",{src:"system",after:{events:G.events.filter(live).slice(0,250).map(e=>({type:e.type,onset:e.onset,offset:e.offset,candidate:e.candidate})),n_events:G.events.filter(live).length,n_decided:decided(),coverage:+coverage().toFixed(3)}});}
+async function openRec(id){
+  if(recBusy||(id===XID&&R))return;
+  if(draft){flash("Save or cancel the open annotation first");return;}
+  recBusy=true;A.pause();$("#gateText").textContent="Saving and opening…";$("#gateBtn").classList.add("hide");$("#gateMsg").classList.remove("hide");
+  try{
+    if(R){snapshot();PROG[XID]=stateNow().sum;const old=skey();if(await push()){R=null;FS.del(old);}delete XS[XID];}   // kept in this browser if the server copy failed
+    const x=await FS.rpc("get_recording",{p_id:id});if(!x)throw new Error("not found");XS[id]=x;
+    await openExcerpt(id);FS.set("fs_lastrec",id);FS.saveMeta();$("#gateMsg").classList.add("hide");listRecs();
+    const el=$(`[data-rid="${id}"]`);if(el)el.scrollIntoView({block:"nearest"});
+    if(!FS.get("fs_x_tut"))tutorial();
+  }catch(e){XID=null;R=null;FS.log("load_error",{after:{m:String(e.message).slice(0,120)},src:"system"});
+    $("#gateText").textContent="This recording could not be opened. Check your connection.";$("#gateBtn").textContent="Try again";$("#gateBtn").classList.remove("hide");$("#gateBtn").onclick=()=>openRec(id);}
+  finally{recBusy=false;}
+}
+/* ---------- save & stop: available at any time ---------- */
+async function saveAndStop(){
+  if(DEMO){flash("Nothing is recorded in the demo");return;}
+  A.pause();if(draft&&draft.type&&(!draft.candidate||draft.editId))commit();if(draft)cancelDraft();$("#stop").classList.remove("hide");$("#stopT").textContent="Saving…";$("#stopB").textContent="";
+  $("#stopDone").disabled=$("#stopSurvey").disabled=true;$("#stopSurvey").style.display=REC?"none":"";
+  if(R){save();if(REC)snapshot();else FS.log("trial_snapshot",{src:"system",after:{events:G.events,candidate_status:G.candidate_status,phase:PHASE,coverage:+coverage().toFixed(3)}});}
+  FS.log("stop_saved",{after:{decided:R?decided():0}});
+  const ok=(await push())&(await FS.flush())&(await FS.saveMeta());
+  $("#stopDone").disabled=$("#stopSurvey").disabled=!ok;
+  $("#stopT").textContent=ok?"Your work is saved":"Not everything is saved yet";
+  $("#stopB").innerHTML=!ok?"Check your connection, then choose Keep going and try Save &amp; stop again. Your work is still in this browser.":
+   FS.get("fs_who")==="email"?"Come back any time with your email and PIN.":`Come back any time in this browser. From another browser or computer, use this return code:<p><b style="font-size:17px">${esc(FS.showReturn())}</b></p>`;
+}
+$("#btnStop").onclick=saveAndStop;
+$("#stopKeep").onclick=()=>$("#stop").classList.add("hide");
+$("#stopDone").onclick=async()=>{FS.log("session_stop");await FS.flush();location.href="index.html";};
+$("#stopSurvey").onclick=async()=>{FS.log("trial_ended_early",{after:{excerpt_index:XI,phase:PHASE}});$("#stop").classList.add("hide");toSurvey();};
 async function start(){
   $("#gateMsg").classList.remove("hide");$("#gateBtn").classList.add("hide");$("#gateText").textContent="Loading audio…";
   try{
-    if(REC){const x=await FS.rpc("get_recording",{p_id:REC});if(!x)throw new Error("not found");XS[REC]=x;}
-    else if(!XS.A&&!XS.D)(await FS.rpc("get_study",{})).forEach(x=>XS[x.id]=x);
-    ORDER=REC?[REC]:DEMO?["D"]:(FS.get("fs_order")||"AB").split("");XI=DEMO||REC?0:+(FS.get("fs_xi")||0);
+    if(REC)return await startExplore();
+    if(!XS.A&&!XS.D)(await FS.rpc("get_study",{})).forEach(x=>XS[x.id]=x);
+    ORDER=DEMO?["D"]:(FS.get("fs_order")||"AB").split("");XI=DEMO?0:+(FS.get("fs_xi")||0);
     if(XI>=ORDER.length)return toSurvey();
     await openExcerpt(ORDER[XI]);$("#gateMsg").classList.add("hide");
     if(!DEMO&&!FS.get("fs_x_tut"))tutorial();
@@ -116,10 +177,10 @@ const TUT=[["Listen first","Play each excerpt from start to end. The spectrogram
 let ti=0;
 function tutorial(){ti=0;FS.log("tutorial_start",{src:"system"});$("#tut").classList.remove("hide");drawTut();}
 function drawTut(){$("#tutN").textContent=`${ti+1} of ${TUT.length}`;$("#tutT").textContent=TUT[ti][0];$("#tutB").innerHTML=TUT[ti][1];$("#tutNext").textContent=ti+1<TUT.length?"Next":"Start";}
-function endTut(how){FS.log(how,{after:{step:ti+1}});$("#tut").classList.add("hide");if(!DEMO)FS.set("fs_x_tut","1");}
+function endTut(how){FS.log(how,{after:{step:ti+1}});$("#tut").classList.add("hide");if(!DEMO){FS.set("fs_x_tut","1");FS.saveMeta();}}
 $("#tutNext").onclick=()=>{if(++ti<TUT.length)drawTut();else{ti=TUT.length-1;endTut("tutorial_completed");}};
 $("#tutSkip").onclick=()=>endTut("tutorial_skipped");
-$("#btnNext").onclick=()=>{if(REC)return leaveRec();if(PHASE==="listen")setPhase("review");else if(PHASE==="review")setPhase("update");else finishExcerpt();};
+$("#btnNext").onclick=()=>{if(REC){G.done=!G.done;FS.log("recording_done",{after:G.done});save();gate();push().then(listRecs);return;}if(PHASE==="listen")setPhase("review");else if(PHASE==="review")setPhase("update");else finishExcerpt();};
 $("#btnBackPhase").onclick=()=>setPhase("review");
 $("#btnSkipL").onclick=()=>{FS.log("listen_skipped",{after:{coverage:+coverage().toFixed(3)}});setPhase("review");};
 let toastT=null;function flash(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),2200);}
@@ -503,7 +564,7 @@ function setBound(w){
 }
 function loopDraft(){if(draft)playRegion(draft.onset-0.6,draft.offset+0.6,true,null);}
 function clearFocus(){if(focus){focus=null;renderFocus();markTokens();}}
-function cancelDraft(){if(draft)logDraft("draft_cancelled");queueMode=false;stopRegion();clearFocus();const was=draft&&draft.editId;closeDraft();}
+function cancelDraft(){if(regionTimer)pauseQuiet();if(draft)logDraft("draft_cancelled");queueMode=false;stopRegion();clearFocus();const was=draft&&draft.editId;closeDraft();}
 function commit(){
   if(!draft)return;
   var draft_msg=draft.candidate?"Saved · "+LAB[draft.type]:"Annotation saved";
@@ -619,7 +680,7 @@ function recon(){
 $("#prog").onclick=nextCand;
 /* ---------- keys ---------- */
 addEventListener("keydown",e=>{
-  if(!$("#tut").classList.contains("hide")||!$("#gateMsg").classList.contains("hide"))return;
+  if(!$("#stop").classList.contains("hide")||!$("#tut").classList.contains("hide")||!$("#gateMsg").classList.contains("hide"))return;
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key==="?"&&!(e.target.tagName==="INPUT"&&e.target.type==="text")){$("#help").classList.toggle("hide");FS.log("help");return;}
   if(!$("#help").classList.contains("hide")){if(e.key==="Escape")$("#help").classList.add("hide");return;}

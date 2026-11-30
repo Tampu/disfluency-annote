@@ -3,7 +3,7 @@
 <p><label for="email"><b>Email</b></label><input type="email" id="email" required maxlength="200" autocomplete="email"></p>
 <p><label for="role"><b>Role</b> (optional)</label><select id="role"><option value="">Prefer not to say</option><option>SLP student</option><option>Practicing SLP</option><option>Researcher</option><option>Other</option></select></p>
 <label class="check"><input type="checkbox" id="ok" required> <span>You may contact me at this address about a follow-up study.</span></label><button class="btn">Sign up</button><p class="err" id="err" role="alert"></p></form>
-<div id="done" hidden><h1>You're on the list. Thank you.</h1><p>You can close this page.</p></div></main>
+<div id="done" hidden><h1>You're on the list. Thank you.</h1><p><a class="btn sec" href="explore.html">Continue exploring the recordings</a></p><p>Or close this page.</p></div></main>
 <script src="config.js"></script><script>
 /* This page does not load study.js: no session id, no interaction log, no timestamp is ever sent with an email. */
 const $=s=>document.querySelector(s);

@@ -1,26 +1,37 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Fluency Studio</title><link rel="stylesheet" href="study.css"></head><body>
-<main class="wrap"><div class="logo">Fluency Studio</div><h1>Try an AI-assisted tool for annotating stuttering</h1><p>You listen, review the AI's suggestions, and fix what it got wrong. Then tell us what would make it useful in your practice.</p>
-<div id="resume" hidden><p>You have an unfinished session in this browser.</p><button class="btn" id="resumeBtn">Resume</button> <a class="btn sec" id="browse2" href="library.html">Browse all 36 recordings</a> <button class="btn sec" id="freshBtn">Start a new session</button></div>
-<div id="start"><p>About 25 minutes on a laptop with headphones: a one-minute tutorial, two short recordings, and a quick survey. Some AI suggestions are wrong, so trust your own ears.</p>
-<p>This is a voluntary trial; stop any time. Your actions in the tool and survey answers are recorded under a random ID, without your name. Please don't type names, and don't record or share the audio.</p><label for="code"><b>Class code</b></label><input type="text" id="code" autocomplete="off" maxlength="40" style="max-width:260px;display:block;margin:6px 0 14px">
-<button class="btn" id="go" data-nolog disabled>Start</button> <button class="btn sec" id="browse" data-nolog disabled>Browse all 36 recordings</button><p class="err" id="err" role="alert"></p></div>
-<form id="bg" hidden><h2>A little about you</h2><p>All questions are optional.</p><div id="bgq"></div><button class="btn" type="submit" id="bgNext">Continue to the tutorial</button><p class="err" id="bgerr" role="alert"></p></form>
-</main><script src="config.js"></script><script src="study.js"></script><script src="form.js"></script><script>
+<main class="wrap"><div class="logo">Fluency Studio</div><h1>Try an AI-assisted tool for annotating stuttering</h1>
+<p>Two short recordings, then a quick survey. After that you can explore 36 full recordings at your own pace. Use a laptop with headphones, and trust your own ears: some AI suggestions are wrong.</p>
+<p class="small">Voluntary; stop any time. Your actions and survey answers are recorded under a random ID, without your name. Please don't type names, and don't record or share the audio.</p>
+<div id="resume" hidden><p>Welcome back. Your work in this browser is saved.</p><button class="btn" id="resumeBtn">Continue</button> <button class="btn sec" id="freshBtn">I'm someone else / start over</button></div>
+<div id="start"><label for="code"><b>Class code</b></label><input type="text" id="code" autocomplete="off" maxlength="40" class="short">
+<button class="btn" id="go" data-nolog disabled>Start</button><p class="err" id="err" role="alert"></p>
+<details id="back"><summary>Coming back from another browser or computer?</summary>
+<form id="fRet"><label for="ret"><b>Return code</b></label><div class="line"><input type="text" id="ret" autocomplete="off" placeholder="XXXX-XXXX-XXXX" maxlength="20" class="short"><button class="btn sec" data-nolog>Continue</button></div></form>
+<form id="fEm"><label for="em"><b>Or email and PIN</b></label><div class="line"><input type="email" id="em" autocomplete="email" placeholder="Email" maxlength="200" class="short"><input type="password" inputmode="numeric" id="pin" placeholder="6-digit PIN" maxlength="6" autocomplete="current-password" class="pin"><button class="btn sec" data-nolog>Continue</button></div></form>
+<p class="err" id="err2" role="alert"></p></details></div>
+</main><script src="config.js"></script><script src="study.js"></script><script>
 const $=s=>document.querySelector(s);
-const upd=()=>$("#go").disabled=$("#browse").disabled=!$("#code").value.trim();
+const upd=()=>$("#go").disabled=!$("#code").value.trim();
 $("#code").oninput=upd;$("#code").onkeydown=e=>{if(e.key==="Enter"&&!$("#go").disabled)$("#go").click();};
 /* a link ending in #code=YOURCODE fills the code in; the part after # is never sent to the web host */
-const m=location.hash.match(/^#code=(.+)$/);if(m){$("#code").value=decodeURIComponent(m[1]);history.replaceState(null,"",location.pathname);}upd();
+const m=location.hash.match(/^#code=(.+)$/);if(m){$("#code").value=decodeURIComponent(m[1]);history.replaceState(null,"",location.pathname);}else if(FS.get("fs_code"))$("#code").value=FS.get("fs_code");upd();
 if(FS.get("fs_sid")){$("#start").hidden=true;$("#resume").hidden=false;}
-$("#resumeBtn").onclick=()=>{const s=FS.get("fs_step");FS.log("session_resume");if(s&&s!=="background")location.href=s+".html";else{$("#resume").hidden=true;showBg();}};
+$("#resumeBtn").onclick=()=>{FS.log("session_resume",{after:{how:"same_browser"}});location.href=FS.stepUrl();};
 $("#freshBtn").onclick=async()=>{await FS.flush();FS.endSession();location.reload();};
-$("#browse").onclick=async()=>{$("#err").textContent="";FS.set("fs_code",$("#code").value.trim());try{await FS.rpc("get_library",{});location.href="library.html";}catch(e){$("#err").textContent=e.status===403?"That class code did not work. Please check it and try again.":"Could not reach the server. Please try again.";}};
+const say=(el,e)=>el.textContent=e.status===403||e.status===401?"That class code did not work. Please check it and try again.":"Could not reach the server. Check your connection and try again.";
 $("#go").onclick=async()=>{$("#err").textContent="";$("#go").disabled=true;FS.set("fs_code",$("#code").value.trim());
-  try{await FS.rpc("get_study",{});}catch(e){$("#err").textContent=e.status?"That class code did not work. Please check it and try again.":"Could not reach the study server. Check your connection and try again.";upd();return;}
-  FS.endSession();FS.set("fs_sid",FS.uuid());FS.set("fs_order",Math.random()<.5?"AB":"BA");FS.set("fs_xi","0");FS.set("fs_step","background");
-  FS.log("session_start",{after:{order:FS.get("fs_order"),width:Math.round(innerWidth/100)*100,height:Math.round(innerHeight/100)*100}});showBg();};
-async function showBg(){$("#start").hidden=true;$("#bg").hidden=false;const s=await(await fetch("survey.json")).json();FSForm.render($("#bgq"),s.background,"fs_bg");scrollTo(0,0);}
-$("#bg").onsubmit=async e=>{e.preventDefault();try{await FS.rpc("submit_response",{p_sid:FS.get("fs_sid"),p_kind:"background",p_payload:FSForm.read($("#bgq"))});}
-  catch(_){$("#bgerr").textContent="Could not save. Check your connection and press Continue again.";return;}
-  FS.log("background_done");FS.set("fs_step","task");location.href="task.html";};
+  const sid=FS.uuid(),ret=FS.newReturn();
+  try{await FS.rpc("start_anon",{p_sid:sid,p_return:ret});}catch(e){say($("#err"),e);upd();return;}
+  FS.endSession();FS.set("fs_sid",sid);FS.set("fs_ret",ret);FS.set("fs_who","anon");FS.set("fs_order",Math.random()<.5?"AB":"BA");FS.set("fs_xi","0");
+  FS.log("session_start",{after:{order:FS.get("fs_order"),width:Math.round(innerWidth/100)*100,height:Math.round(innerHeight/100)*100}});
+  await FS.setStep("task");location.href="task.html";};
+async function back(fn,args,who,miss){
+  $("#err2").textContent="";if(!$("#code").value.trim()){$("#err2").textContent="Enter the class code first.";$("#code").focus();return;}
+  FS.set("fs_code",$("#code").value.trim());let r;
+  try{r=await FS.rpc(fn,args);}catch(e){say($("#err2"),e);return;}
+  if(!r.ok){$("#err2").textContent=r.why==="locked"?"Too many wrong tries. Please contact the study team.":miss;return;}
+  FS.adopt(r.sid,who,(r.progress||{})._meta);if(who==="anon")FS.set("fs_ret",args.p_return);
+  FS.log("session_resume",{after:{how:who==="anon"?"return_code":"email"}});location.href=FS.stepUrl();}
+$("#fRet").onsubmit=e=>{e.preventDefault();back("resume_anon",{p_return:$("#ret").value.toUpperCase().replace(/[^0-9A-Z]/g,"")},"anon","That return code was not found.");};
+$("#fEm").onsubmit=e=>{e.preventDefault();back("enter_email",{p_email:$("#em").value,p_pin:$("#pin").value,p_sid:FS.uuid(),p_return:FS.newReturn(),p_create:false},"email","That email and PIN did not match.");};
 </script></body></html>

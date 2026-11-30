@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Explore</title><link rel="stylesheet" href="study.css"></head><body><main class="wrap"><div class="logo">Fluency Studio</div><h1>Explore all 36 recordings</h1><p>Choose how you want to save your progress so you can come back to it.</p>
+<div class="two"><section class="opt"><h2>Anonymously</h2><p>Saved under your random ID. Keep this return code to continue on another browser or computer:</p><p class="code" id="rc"></p><button class="btn" id="anon">Continue anonymously</button></section>
+<section class="opt"><h2>Use my email</h2><p>Come back from anywhere with your email and a PIN. What you do from here on is <b>linked to your email</b>. What you did before stays under the random ID.</p>
+<form id="f"><input type="email" id="em" required maxlength="200" autocomplete="email" placeholder="Email" aria-label="Email"><input type="password" inputmode="numeric" id="pin" required pattern="[0-9]{6}" maxlength="6" placeholder="Choose a 6-digit PIN" aria-label="6-digit PIN" autocomplete="new-password"><button class="btn" data-nolog>Continue with email</button></form></section></div><p class="err" id="err" role="alert"></p>
+</main><script src="config.js"></script><script src="study.js"></script><script>
+const $=s=>document.querySelector(s);
+if(FS.need()){
+ if(FS.get("fs_step")==="explore")location.replace("task.html?explore=1");else FS.setStep("choose");
+ $("#rc").textContent=FS.showReturn();
+ $("#anon").onclick=async()=>{FS.log("explore_choice",{after:"anonymous"});await FS.setStep("explore");location.href="task.html?explore=1";};
+ $("#f").onsubmit=async e=>{e.preventDefault();$("#err").textContent="";let r;
+  try{r=await FS.rpc("enter_email",{p_email:$("#em").value,p_pin:$("#pin").value,p_sid:FS.uuid(),p_return:FS.newReturn(),p_create:true});}catch(_){$("#err").textContent="Could not reach the server. Please try again.";return;}
+  if(!r.ok){$("#err").textContent=r.why==="locked"?"Too many wrong tries. Please contact the study team.":r.why==="format"?"Enter a valid email and a 6-digit PIN.":"That email is already in use with a different PIN.";return;}
+  /* the earlier anonymous session is closed without any record of which email follows it */
+  if(!await FS.flush()){$("#err").textContent="Some activity is still being sent. Please try again in a moment.";return;}
+  FS.adopt(r.sid,"email",{...(r.progress||{})._meta,step:"explore",tut:"1"});
+  FS.log("session_start",{after:{entry:"explore_email"},src:"system"});await FS.saveMeta();location.href="task.html?explore=1";};
+}
+</script></body></html>

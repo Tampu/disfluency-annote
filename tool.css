@@ -233,3 +233,9 @@ body[data-phase=listen] #prog,body[data-phase=listen] #bot,body[data-phase=liste
 #tx span.w.hl{color:var(--fg)}
 body.hasdraft #bot{max-height:56px}
 @media(max-height:820px){#timeline{flex-basis:30vh!important;min-height:210px!important}#right{padding:12px!important}}
+
+body:not(.explore) #side{display:none}body.explore #btnNext{min-width:110px;justify-content:center}
+#spkList .s.sel{background:var(--hi-soft)}#spkList .s{display:block;width:100%;text-align:left;background:transparent}#spkList .s:hover{background:var(--surface2)}
+body.norec.explore .hdr #btnStop{display:inline-flex}body.norec #btnNext{display:none}
+#stopB b{color:var(--fg);font-family:ui-monospace,monospace}
+header button{white-space:nowrap}#prog{min-width:130px!important;padding:6px 4px!important}header{gap:10px!important}.hdr{gap:8px!important}
